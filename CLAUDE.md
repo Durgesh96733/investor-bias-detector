@@ -3,7 +3,7 @@
 ## Summary
 
 - Client-side web app: upload NSE trade history → behavioral-bias scorecard (disposition, overtrading, attention, anchoring, holding asymmetry).
-- Stack: Vite 8 + React 18 + TS strict, Tailwind 4, zod 4, date-fns 4, Vitest 4, Playwright, ESLint 9 + Prettier. Node 20. No backend.
+- Stack: Vite 8 + React 18 + TS strict, Tailwind 4, zod 4, date-fns 4, Vitest 4.1, Playwright, ESLint 9 + Prettier. Node 20. No backend.
 - Live URL: https://<github-user>.github.io/investor-bias-detector/ (set in Phase 4)
 
 ## Status
@@ -29,7 +29,7 @@
 - Holding: round trip = 0→>0→0 shares; ratio = median loss days / max(median win days, 1).
 - Uploaded prices add symbols only; bundled series win on conflict (warning lists skipped).
 - Index symbol = NIFTY50 (file public/data/prices/NIFTY50.json).
-- vitest pinned 4.0.18: npm 10.9 crashes (edgesOut) installing 4.1.x; 5.x needs Node ≥22. Moderate dev-only advisory accepted.
+- vitest 4.1.12 (4.0.x has critical advisories; 5.x needs Node ≥22). npm 10.9 crashes (edgesOut) when ADDING vitest 4.1 → regenerate lockfile with `npx npm@11 install`; `npm ci` on npm 10 works fine.
 - TypeScript pinned 5.9.3 (typescript-eslint supports <6.1).
 - Sample profiles tuned (disposition: review every 10 days, BE band 1%; disciplined cuts weakest) so planted biases are robust across seeds.
 - Test fix: Wilson(3,12) expected value was a hand-calc error (0.1046 verified), not a code change.
