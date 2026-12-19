@@ -292,9 +292,11 @@ export function computeOverconfidence(
   const vsBh =
     shortfallAnnual === null
       ? 'A buy-and-hold comparison was not possible.'
-      : shortfallAnnual > 0
-        ? `Simply holding your starting portfolio would have earned ${pct(shortfallAnnual)} a year more.`
-        : `Your trading beat holding the starting portfolio by ${pct(-shortfallAnnual)} a year.`;
+      : Math.abs(shortfallAnnual) < 0.005
+        ? 'Simply holding your starting portfolio would have earned about the same.'
+        : shortfallAnnual > 0
+          ? `Simply holding your starting portfolio would have earned ${pct(shortfallAnnual)} a year more.`
+          : `Your trading beat holding the starting portfolio by ${pct(-shortfallAnnual)} a year.`;
   return {
     ...base,
     status: 'ok',

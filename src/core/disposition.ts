@@ -82,7 +82,7 @@ export function computeDisposition(
             date: day.date,
             symbol: sym,
             side: 'SELL',
-            note: pnl > 0 ? `Realized gain ₹${pnl.toFixed(2)}` : pnl < 0 ? `Realized loss ₹${pnl.toFixed(2)}` : 'Sold at cost',
+            note: pnl > 0 ? `Realized gain ₹${pnl.toFixed(2)}` : pnl < 0 ? `Realized loss ₹${(-pnl).toFixed(2)}` : 'Sold at cost',
           });
         }
       }

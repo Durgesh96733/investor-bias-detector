@@ -8,7 +8,7 @@
 
 ## Status
 
-- Phase 1 (core logic + unit tests) DONE. Phase 2 (UI) next. ~30% overall.
+- Phase 1 + Phase 2 (UI) DONE. Phase 3 (security hardening + edge cases) next. ~55% overall.
 - Last updated: 2026-12-19
 
 ## Decisions
@@ -34,6 +34,14 @@
 - Sample profiles tuned (disposition: review every 10 days, BE band 1%; disciplined cuts weakest) so planted biases are robust across seeds.
 - Test fix: Wilson(3,12) expected value was a hand-calc error (0.1046 verified), not a code change.
 
+- CSP meta lives in index.html; a Vite plugin strips it only in `vite dev` (hot reload needs inline styles). Production keeps it.
+- Worker runs validate + analyze (src/core/pipeline.ts, fetch injected). Cancel = terminate worker; hard kill at budget + 5 s.
+- Navigation = hash routes (#/, #/review, #/results); data in memory only → refresh/deep link falls back to upload.
+- Charts are hand-rolled SVG (no chart dependency); sr-only data tables wrapped in a div (tables ignore sr-only width → overflow at 360 px).
+- Demo data: synthetic prices for SYMA… + NIFTY50 (manifest source "synthetic", badge shown); Phase 4 fetch script replaces with real NSE data, then re-run gen:samples.
+- Playwright: PW_CHROMIUM_PATH env lets offline sandboxes use a preinstalled Chromium; CI uses `npx playwright install`.
+- Theme preference only is stored in localStorage (no user data).
+
 ## File map
 
 - src/core/types.ts — Trade, PriceSeries, Issue, RunControl, Cancelled/BudgetExceeded errors
@@ -49,6 +57,13 @@
 - src/core/result.ts — BiasResult type, ticker (cancel/budget/progress)
 - src/core/analyze.ts — orchestrator, data-quality warnings, metricsCsv
 - src/core/sampleGen.ts — seeded PRNG, synthetic prices, 3 investor profiles
+- src/core/pipeline.ts — validate/load prices/analyze for the worker (fetchText injected)
+- src/workers/analysis.worker.ts, protocol.ts — worker + message types; src/lib/analysisClient.ts — one job at a time, cancel, timeout
+- src/App.tsx — state machine + routing; src/pages/{Upload,Review,Results}Page.tsx
+- src/components/ — Layout (disclaimer), Uploader, ValidationReport, ProgressPanel, Scorecard, BiasDetail (tabs/panels), charts (SVG), ui
+- src/lib/ — hooks (hash route, theme), readFile, download, format, samples
+- scripts/gen_samples.ts — writes public/samples/*.csv (+ synthetic prices with --synthetic)
+- tests/e2e/app.spec.ts — Playwright (desktop + 360 px projects)
 - tests/unit/\*.test.ts — unit tests (lookahead.test.ts = future-price guard)
 - docs/SPEC.md — full original spec
 
@@ -57,8 +72,8 @@
 - Install: `npm ci`
 - Dev: `npm run dev` | Build: `npm run build` | Preview: `npm run preview`
 - Unit: `npm test` (dot reporter) | Coverage: `npm run test:coverage` (80% threshold on src/core)
-- E2E: `npm run test:e2e` | Lint: `npm run lint` | Types: `npm run typecheck` | Format: `npm run format`
-- Samples: `npm run gen:samples` (Phase 4, needs public/data prices)
+- E2E: `npm run test:e2e` (builds + vite preview on :4173) | Lint: `npm run lint` | Types: `npm run typecheck` | Format: `npm run format`
+- Samples: `npm run gen:samples` (`-- --synthetic` rewrites demo prices)
 
 ## Conventions
 
@@ -73,14 +88,16 @@
 
 ## Known issues
 
-- No real price data yet (fetch script + workflow are Phase 4); samples will be generated from real prices then.
+- Prices are synthetic demo data until the Phase 4 fetch script runs; real trades will show 'no price data' warnings until then.
+- Lighthouse not yet measured (Phase 4). Main bundle ~93 KB gzip (core is shared with worker).
 - Mixed date formats are rejected rather than parsed (by design).
 - Intraday trade order is unknown; same-day buys assumed before sells.
 
 ## Next step
 
-- Phase 2 UI: src/workers/analysis.worker.ts (wraps core.analyze, progress, cancel, 30 s budget); src/pages Landing (sample button + How it works) and Results; components: Uploader (drag-drop, 5 MB / 50k rows stated), ValidationReport (errors/warnings, duplicate keep/drop), Scorecard, BiasDetail tabs (SVG charts, formulas, drivers table), Export (metrics CSV + print CSS), permanent disclaimer "Educational tool. Not investment advice.", privacy note. Cost-method toggle (avg/FIFO). Dark mode, 360 px, keyboard, aria labels. vite.config.ts base '/investor-bias-detector/'. Temporary synthetic sample (clearly labelled) until Phase 4 real samples.
+- Phase 3 security hardening + edge cases: add .env.example + SECURITY.md (frame-ancestors can't be set via meta on Pages); audit every input path vs SPEC §Security (file ext/content/size/rows, regex length caps); add unit tests for any missing checklist items (mixed date formats in one file, huge numbers, unicode symbols, extra/missing columns via UI); e2e: refresh mid-task, Run while running on review page, prices CSV upload path, keyboard through review options; worker message validation with zod on the UI side; verify no console.log/TODO; CSP check in built dist (test that dist/index.html has CSP and no inline script).
 
 ## Phase log
 
 - 2026-12-19 — Phase 1: scaffold, core logic, 154 unit tests, coverage 98% lines / 92% branches — tests passing Y
+- 2026-12-19 — Phase 2: worker, pages, SVG charts, export/print, synthetic demo data, 22 e2e + 159 unit tests — tests passing Y
