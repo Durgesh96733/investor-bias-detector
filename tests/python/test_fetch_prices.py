@@ -1,0 +1,88 @@
+"""Offline tests for scripts/fetch_prices.py (no network): python -m unittest discover -s tests/python"""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import fetch_prices as fp  # noqa: E402
+
+
+def frame(dates, closes, volumes=None):
+    idx = pd.to_datetime(dates)
+    return pd.DataFrame({"Close": closes, "Volume": volumes if volumes is not None else [100] * len(dates)}, index=idx)
+
+
+CAL = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2024-01-01", periods=60)]
+
+
+class FetchPricesTest(unittest.TestCase):
+    def test_symbol_list_is_valid_and_has_50_names(self):
+        syms = fp.read_symbols()
+        self.assertEqual(len(syms), 50)
+        self.assertIn("M&M", syms)
+        self.assertIn("BAJAJ-AUTO", syms)
+
+    def test_rejects_bad_symbol_lines(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "s.txt"
+            p.write_text("# c\nRELIANCE\nBAD SYMBOL\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                fp.read_symbols(p)
+
+    def test_tickers(self):
+        self.assertEqual(fp.yahoo_ticker("TCS"), "TCS.NS")
+        self.assertEqual(fp.yahoo_ticker("NIFTY50"), "^NSEI")
+
+    def test_frame_to_series_drops_nan_bars_and_duplicates(self):
+        f = frame(["2024-01-02", "2024-01-01", "2024-01-03", "2024-01-03"], [101.123456, 100.0, float("nan"), 5.0], [5, 4, 3, float("nan")])
+        s = fp.frame_to_series("X", f)
+        self.assertEqual(s.dates, ["2024-01-01", "2024-01-02", "2024-01-03"])
+        self.assertEqual(s.close, [100.0, 101.1235, 5.0])
+        self.assertEqual(s.volume, [4, 5, 0])
+
+    def test_validate_accepts_clean_series(self):
+        s = fp.Series("X", CAL, [100.0] * len(CAL), [1] * len(CAL))
+        self.assertEqual(fp.validate(s, CAL), [])
+
+    def test_validate_flags_non_positive_prices_and_negative_volume(self):
+        s = fp.Series("X", CAL[:3], [1.0, 0.0, 2.0], [1, 1, 1])
+        self.assertTrue(any("non-positive" in p for p in fp.validate(s, None)))
+        s = fp.Series("X", CAL[:3], [1.0, 1.0, 2.0], [1, -1, 1])
+        self.assertTrue(any("negative volume" in p for p in fp.validate(s, None)))
+        self.assertEqual(fp.validate(fp.Series("X", [], [], []), None), ["no data"])
+
+    def test_validate_flags_gaps_over_10_trading_days(self):
+        dates = CAL[:5] + CAL[16:]  # 11-day gap
+        s = fp.Series("X", dates, [1.0] * len(dates), [1] * len(dates))
+        self.assertTrue(any("gap of 11" in p for p in fp.validate(s, CAL)))
+        ok = CAL[:5] + CAL[15:]  # exactly 10
+        self.assertEqual(fp.validate(fp.Series("X", ok, [1.0] * len(ok), [1] * len(ok)), CAL), [])
+
+    def test_validate_flags_stale_series_and_unsorted_dates(self):
+        s = fp.Series("X", CAL[:40], [1.0] * 40, [1] * 40)
+        self.assertTrue(any("stops" in p for p in fp.validate(s, CAL)))
+        s = fp.Series("X", ["2024-01-02", "2024-01-01"], [1.0, 1.0], [1, 1])
+        self.assertTrue(any("not increasing" in p for p in fp.validate(s, None)))
+
+    def test_write_outputs_replaces_stale_files_and_writes_manifest(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "prices"
+            out.mkdir()
+            (out / "SYMA.json").write_text("{}", encoding="utf-8")  # old synthetic file
+            idx = fp.Series("NIFTY50", CAL[:3], [1.0, 2.0, 3.0], [0, 0, 0])
+            tcs = fp.Series("TCS", CAL[:3], [10.0, 11.0, 12.0], [5, 6, 7])
+            m = fp.write_outputs(out, idx, [tcs])
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ["NIFTY50.json", "TCS.json", "manifest.json"])
+            self.assertEqual(m["symbols"], ["TCS"])
+            self.assertEqual(m["source"], "yfinance")
+            data = json.loads((out / "TCS.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(data), {"symbol", "dates", "close", "volume"})
+            self.assertEqual(json.loads((out / "manifest.json").read_text(encoding="utf-8"))["start"], CAL[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
