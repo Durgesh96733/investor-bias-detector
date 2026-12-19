@@ -8,7 +8,7 @@
 
 ## Status
 
-- Phase 1 + Phase 2 (UI) DONE. Phase 3 (security hardening + edge cases) next. ~55% overall.
+- Phases 1–3 DONE (core, UI, security hardening). Phase 4 (CI/CD, docs, deploy) next. ~75% overall.
 - Last updated: 2026-12-19
 
 ## Decisions
@@ -41,6 +41,12 @@
 - Demo data: synthetic prices for SYMA… + NIFTY50 (manifest source "synthetic", badge shown); Phase 4 fetch script replaces with real NSE data, then re-run gen:samples.
 - Playwright: PW_CHROMIUM_PATH env lets offline sandboxes use a preinstalled Chromium; CI uses `npx playwright install`.
 - Theme preference only is stored in localStorage (no user data).
+- No regex anywhere in src (last one removed from anchoring); source-guard test bans XSS sinks, console, TODO/stub markers.
+- File name/size checked with zod (core/fileCheck.ts) before reading; prices CSV cap 200k rows (trades 50k), both 5 MB.
+- Worker requests validated with zod inside the worker; replies validated (envelope + key fields) in AnalysisClient.
+- Quantity check order: max before int, so 9e15+ says "unrealistically large" not "whole number".
+- ErrorBoundary wraps App; unexpected render errors show a "Start over" screen.
+- Test fixes (expectation errors, not code): e2e XSS test matches the 24-char truncated preview.
 
 ## File map
 
@@ -61,6 +67,10 @@
 - src/workers/analysis.worker.ts, protocol.ts — worker + message types; src/lib/analysisClient.ts — one job at a time, cancel, timeout
 - src/App.tsx — state machine + routing; src/pages/{Upload,Review,Results}Page.tsx
 - src/components/ — Layout (disclaimer), Uploader, ValidationReport, ProgressPanel, Scorecard, BiasDetail (tabs/panels), charts (SVG), ui
+- src/core/fileCheck.ts — zod file metadata check
+- src/components/ErrorBoundary.tsx — crash recovery screen
+- SECURITY.md — threat model, CSP + frame-ancestors limitation; tests/CHECKLIST.md — every spec edge case → test
+- tests/unit/hardening.test.ts — file meta, values extras, ReDoS timing, worker schemas, source guard; tests/e2e/hardening.spec.ts
 - src/lib/ — hooks (hash route, theme), readFile, download, format, samples
 - scripts/gen_samples.ts — writes public/samples/*.csv (+ synthetic prices with --synthetic)
 - tests/e2e/app.spec.ts — Playwright (desktop + 360 px projects)
@@ -89,15 +99,17 @@
 ## Known issues
 
 - Prices are synthetic demo data until the Phase 4 fetch script runs; real trades will show 'no price data' warnings until then.
+- SECURITY.md already describes Dependabot/CodeQL/gitleaks/audit CI — those files are created in Phase 4.
 - Lighthouse not yet measured (Phase 4). Main bundle ~93 KB gzip (core is shared with worker).
 - Mixed date formats are rejected rather than parsed (by design).
 - Intraday trade order is unknown; same-day buys assumed before sells.
 
 ## Next step
 
-- Phase 3 security hardening + edge cases: add .env.example + SECURITY.md (frame-ancestors can't be set via meta on Pages); audit every input path vs SPEC §Security (file ext/content/size/rows, regex length caps); add unit tests for any missing checklist items (mixed date formats in one file, huge numbers, unicode symbols, extra/missing columns via UI); e2e: refresh mid-task, Run while running on review page, prices CSV upload path, keyboard through review options; worker message validation with zod on the UI side; verify no console.log/TODO; CSP check in built dist (test that dist/index.html has CSP and no inline script).
+- Phase 4: scripts/fetch_prices.py (yfinance pinned, NIFTY 50 constituents + ^NSEI → NIFTY50.json, adjusted close + volume, validate gaps ≤ 10 trading days & positive prices, write manifest source "yfinance"); requirements.txt; then `npm run gen:samples` on real data. Workflows (SHA-pinned, least privilege): ci.yml (lint, typecheck, unit+coverage, e2e with `npx playwright install --with-deps chromium`, npm audit --audit-level=high, gitleaks, build), deploy.yml (Pages; pages:write + id-token:write only in deploy job), prices.yml (weekly, contents:write only there), codeql.yml, dependabot.yml. README (demo link, screenshot, features, formulas, deps justification, limitations, disclaimer), LICENSE MIT. Lighthouse ≥ 90 check. Enable Pages (Source: GitHub Actions) — user action.
 
 ## Phase log
 
 - 2026-12-19 — Phase 1: scaffold, core logic, 154 unit tests, coverage 98% lines / 92% branches — tests passing Y
 - 2026-12-19 — Phase 2: worker, pages, SVG charts, export/print, synthetic demo data, 22 e2e + 159 unit tests — tests passing Y
+- 2026-12-19 — Phase 3: SECURITY.md, .env.example, zod file/worker checks, source guard, ReDoS test, error boundary, checklist map; 189 unit + 36 e2e — tests passing Y

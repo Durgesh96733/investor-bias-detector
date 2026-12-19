@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { MAX_FILE_BYTES } from '../core/csv';
+import { isIsoDate } from '../core/dates';
 import type { AnalysisResult } from '../core/analyze';
 import type { CostMethod, Issue } from '../core/types';
 
@@ -36,3 +39,45 @@ export type WorkerResponse =
   | { type: 'error'; id: number; kind: 'budget' | 'error'; message: string };
 
 export const ANALYSIS_BUDGET_MS = 30_000;
+
+/* ---- zod schemas: both ends validate what they receive ---- */
+
+const runInput = {
+  tradesText: z.string().max(MAX_FILE_BYTES),
+  pricesText: z.string().max(MAX_FILE_BYTES).nullable(),
+  today: z.string().refine(isIsoDate),
+};
+const id = z.number().int().nonnegative();
+
+export const workerRequestSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('validate'), id, ...runInput }).strict(),
+  z
+    .object({
+      type: z.literal('analyze'),
+      id,
+      ...runInput,
+      method: z.enum(['average', 'fifo']),
+      dropDuplicates: z.boolean(),
+      budgetMs: z.number().int().min(1000).max(ANALYSIS_BUDGET_MS),
+    })
+    .strict(),
+]);
+
+const obj = z.custom<object>((v) => typeof v === 'object' && v !== null && !Array.isArray(v));
+const reportShape = z.object({ totalRows: z.number(), acceptedRows: z.number(), issues: z.array(obj), canRun: z.boolean() }).loose();
+const resultShape = z
+  .object({
+    method: z.enum(['average', 'fifo']),
+    summary: obj,
+    warnings: z.array(obj),
+    biases: z.object({ disposition: obj, overconfidence: obj, attention: obj, anchoring: obj, holding: obj }),
+  })
+  .loose();
+
+/** Envelope + key-field check of worker replies (the worker is ours, but every boundary is validated). */
+export const workerResponseSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('validated'), id, report: reportShape }),
+  z.object({ type: z.literal('progress'), id, stage: z.string().max(200), fraction: z.number().min(0).max(1) }),
+  z.object({ type: z.literal('result'), id, result: resultShape, report: reportShape }),
+  z.object({ type: z.literal('error'), id, kind: z.enum(['budget', 'error']), message: z.string().max(2000) }),
+]);

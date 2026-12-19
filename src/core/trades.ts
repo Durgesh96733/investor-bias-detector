@@ -44,7 +44,7 @@ function makeSchemas(allowComma: boolean) {
       .toUpperCase()
       .pipe(z.enum(['BUY', 'SELL'], 'must be BUY or SELL')),
     quantity: numberField(allowComma, true).pipe(
-      z.number().positive('must be greater than 0').int('must be a whole number').max(MAX_QUANTITY, 'is unrealistically large'),
+      z.number().positive('must be greater than 0').max(MAX_QUANTITY, 'is unrealistically large').int('must be a whole number'),
     ),
     price: numberField(allowComma, true).pipe(z.number().positive('must be greater than 0').max(MAX_PRICE, 'is unrealistically large')),
     fees: numberField(allowComma, false).pipe(z.number().min(0, 'must be 0 or more').max(MAX_FEES, 'is unrealistically large')),

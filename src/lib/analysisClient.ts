@@ -1,6 +1,13 @@
 import type { AnalysisResult } from '../core/analyze';
 import type { CostMethod, Progress } from '../core/types';
-import { ANALYSIS_BUDGET_MS, type RunInput, type ValidationReport, type WorkerRequest, type WorkerResponse } from '../workers/protocol';
+import {
+  ANALYSIS_BUDGET_MS,
+  workerResponseSchema,
+  type RunInput,
+  type ValidationReport,
+  type WorkerRequest,
+  type WorkerResponse,
+} from '../workers/protocol';
 
 export class JobCancelled extends Error {
   constructor() {
@@ -42,7 +49,11 @@ export class AnalysisClient {
   private ensureWorker(): Worker {
     if (this.worker) return this.worker;
     const w = new Worker(new URL('../workers/analysis.worker.ts', import.meta.url), { type: 'module', name: 'analysis' });
-    w.onmessage = (e: MessageEvent<WorkerResponse>) => this.onMessage(e.data);
+    w.onmessage = (e: MessageEvent<unknown>) => {
+      const r = workerResponseSchema.safeParse(e.data);
+      if (r.success) this.onMessage(e.data as WorkerResponse);
+      else this.fail(new Error('The analysis worker sent an unexpected reply.'));
+    };
     w.onerror = () => this.fail(new Error('The analysis worker crashed.'));
     this.worker = w;
     return w;

@@ -5,6 +5,8 @@ import { isValidSymbol, normalizeSymbol } from './symbols';
 import type { Issue, PriceBar, PriceSeries } from './types';
 
 export const MAX_SERIES_LENGTH = 20_000;
+/** Prices files hold many symbols × days, so they get a larger row cap than trades (size cap still 5 MB). */
+export const MAX_PRICE_ROWS = 200_000;
 
 const isoDate = z.string().refine(isIsoDate, 'must be a YYYY-MM-DD date');
 
@@ -134,7 +136,7 @@ export interface ParsedPrices {
 
 /** Parse a user prices CSV: date,symbol,close,volume (volume optional). */
 export function parsePricesCsv(text: string): ParsedPrices {
-  const parsed = parseCsv(text);
+  const parsed = parseCsv(text, { maxRows: MAX_PRICE_ROWS });
   const fail = (message: string, row: number | null = null): ParsedPrices => ({
     ok: false,
     series: [],

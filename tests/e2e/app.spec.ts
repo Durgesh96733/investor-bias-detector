@@ -94,7 +94,7 @@ test('rejects a binary file renamed to .csv and an oversized file', async ({ pag
   await page
     .getByTestId('trades-input')
     .setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 0x61) });
-  await expect(page.getByRole('alert')).toContainText('limit is 5 MB');
+  await expect(page.getByRole('alert')).toContainText('larger than the 5 MB limit');
   await page
     .getByTestId('trades-input')
     .setInputFiles({ name: 'notes.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('a') });

@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { runPipeline, validateInput, type FetchText } from '../core/pipeline';
 import { BudgetExceededError } from '../core/types';
-import type { WorkerRequest, WorkerResponse } from './protocol';
+import { workerRequestSchema, type WorkerResponse } from './protocol';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -21,8 +21,19 @@ const fetchText: FetchText = async (path) => {
 
 const post = (m: WorkerResponse) => self.postMessage(m);
 
-self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
-  const req = e.data;
+self.onmessage = async (e: MessageEvent<unknown>) => {
+  const parsed = workerRequestSchema.safeParse(e.data);
+  if (!parsed.success) {
+    const rawId = (e.data as { id?: unknown } | null)?.id;
+    post({
+      type: 'error',
+      id: typeof rawId === 'number' ? rawId : 0,
+      kind: 'error',
+      message: 'Invalid request (file too large or malformed).',
+    });
+    return;
+  }
+  const req = parsed.data;
   try {
     if (req.type === 'validate') {
       const v = await validateInput(req, fetchText, false);

@@ -85,7 +85,7 @@ export function UploadPage({ busy, error, onTrades, onPrices, pricesName, onClea
                 <Uploader
                   compact
                   label="Choose prices CSV"
-                  hint="Columns: date, symbol, close, volume. Use split-adjusted closes. Max 5 MB."
+                  hint="Columns: date, symbol, close, volume. Use split-adjusted closes. Max 5 MB, 200,000 rows."
                   disabled={busy}
                   testId="prices-input"
                   onFile={onPrices}

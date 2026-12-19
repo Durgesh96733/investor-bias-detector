@@ -202,6 +202,6 @@ export function computeAnchoring(
       roundScore !== null && (breakEvenScore === null || roundScore >= breakEvenScore)
         ? `${pct(r10.share)} round-number prices (expected ${pct(r10.expected)})`
         : `${pct(beShare ?? 0)} of underwater positions sold at break-even`,
-    explanation: `${a} ${b} Fixating on round numbers or on your purchase price is anchoring.`.replace(/ {2,}/g, ' ').trim(),
+    explanation: [a, b, 'Fixating on round numbers or on your purchase price is anchoring.'].filter((x) => x !== '').join(' '),
   };
 }
