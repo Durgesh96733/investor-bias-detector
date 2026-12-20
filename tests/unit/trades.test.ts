@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addCalendarDays, daysBetween, isIsoDate, isWeekendIso, todayLocal } from '../../src/core/dates';
-import { isValidSymbol, normalizeSymbol } from '../../src/core/symbols';
+import { isValidSymbol, normalizeSymbol, priceFileName } from '../../src/core/symbols';
 import { compareTrades, findDuplicates, parseTradesCsv, prepareTrades } from '../../src/core/trades';
 import { TODAY, t } from './helpers';
 
@@ -35,6 +35,8 @@ describe('symbols', () => {
     expect(isValidSymbol('')).toBe(false);
     expect(isValidSymbol('A'.repeat(21))).toBe(false);
     expect(normalizeSymbol('x'.repeat(50))).toHaveLength(50);
+    expect(priceFileName('M&M')).toBe('M_M.json');
+    expect(priceFileName('BAJAJ-AUTO')).toBe('BAJAJ-AUTO.json');
   });
 });
 

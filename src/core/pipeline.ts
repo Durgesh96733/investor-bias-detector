@@ -1,7 +1,7 @@
 import { analyze, type AnalysisResult } from './analyze';
 import { manifestSchema, parsePricesCsv, priceFileSchema, priceFileToSeries, PriceBook, type Manifest } from './prices';
 import { safeParseJson } from './safeJson';
-import { INDEX_SYMBOL } from './symbols';
+import { INDEX_SYMBOL, priceFileName } from './symbols';
 import { parseTradesCsv, prepareTrades } from './trades';
 import type { CostMethod, Issue, PriceSeries, RunControl, Trade } from './types';
 
@@ -50,7 +50,7 @@ export async function loadBundledPrices(
     .slice(0, MAX_PRICE_FILES);
   const loaded = await Promise.all(
     wanted.map(async (sym): Promise<PriceSeries | null> => {
-      const text = await fetchText(`data/prices/${encodeURIComponent(sym)}.json`);
+      const text = await fetchText(`data/prices/${priceFileName(sym)}`);
       if (text === null) {
         issues.push(warn('price-file-missing', `Price file for ${sym} could not be loaded.`));
         return null;

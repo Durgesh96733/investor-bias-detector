@@ -99,7 +99,7 @@ These depend on sample size: for example, sale days and realized events (disposi
 
 ## Data
 
-- `scripts/fetch_prices.py` (yfinance, pinned) downloads adjusted close + volume for the NIFTY 50 constituents (`scripts/nifty50_symbols.txt`) and the index (`^NSEI` → `NIFTY50`). It validates the data (no gap over 10 trading days, no non-positive prices) and writes `public/data/prices/<SYMBOL>.json` and `manifest.json`.
+- `scripts/fetch_prices.py` (yfinance, pinned) downloads adjusted close + volume for the NIFTY 50 constituents (`scripts/nifty50_symbols.txt`) and the index (`^NSEI` → `NIFTY50`). It validates the data (no gap over 10 trading days, no non-positive prices) and writes `public/data/prices/<SYMBOL>.json` (with `&` written as `_`, e.g. `M_M.json` for M&M, because `&` is not URL-safe on static hosts) and `manifest.json`.
 - The **Update prices** GitHub Action runs it weekly (and on demand), regenerates the samples, runs the tests, commits, and triggers a redeploy.
 - The app never calls a market-data API; it only reads these same-origin JSON files.
 - Until the first **Update prices** run, the repository ships clearly labelled **synthetic demo prices** (symbols `SYMA…`), so the demo works offline.

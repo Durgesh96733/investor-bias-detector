@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { manifestSchema, priceFileSchema, priceFileToSeries, PriceBook, type Manifest } from '../src/core/prices';
 import { safeParseJson } from '../src/core/safeJson';
 import { PROFILES, generateInvestor, syntheticUniverse, tradesToCsv } from '../src/core/sampleGen';
-import { INDEX_SYMBOL } from '../src/core/symbols';
+import { INDEX_SYMBOL, priceFileName } from '../src/core/symbols';
 import type { PriceSeries } from '../src/core/types';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,7 +26,7 @@ function writeSynthetic(): void {
   const u = syntheticUniverse(30, 1300, UNIVERSE_SEED, '2021-01-04');
   for (const s of u.series) {
     writeFileSync(
-      join(PRICES_DIR, `${s.symbol}.json`),
+      join(PRICES_DIR, priceFileName(s.symbol)),
       JSON.stringify({ symbol: s.symbol, dates: s.dates, close: s.close, volume: s.volume }),
     );
   }
@@ -56,7 +56,7 @@ function main(): void {
   const manifest = readJson(manifestPath, manifestSchema);
   const series: PriceSeries[] = [];
   for (const sym of [...manifest.symbols, manifest.index]) {
-    const p = join(PRICES_DIR, `${sym}.json`);
+    const p = join(PRICES_DIR, priceFileName(sym));
     if (existsSync(p)) series.push(priceFileToSeries(readJson(p, priceFileSchema)));
   }
   const book = new PriceBook(series);

@@ -57,6 +57,11 @@ def read_symbols(path: Path = SYMBOLS_FILE) -> list[str]:
     return out
 
 
+def file_name(symbol: str) -> str:
+    """'&' (M&M) is not URL-safe on static hosts; '_' never appears in NSE symbols, so the mapping is one-to-one."""
+    return symbol.replace("&", "_") + ".json"
+
+
 def yahoo_ticker(symbol: str) -> str:
     return INDEX_TICKER if symbol == INDEX_SYMBOL else f"{symbol}.NS"
 
@@ -138,11 +143,11 @@ def write_outputs(out_dir: Path, index: Series, stocks: list[Series], source: st
         "end": index.dates[-1],
         "lastUpdated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
-    keep = {f"{s.symbol}.json" for s in all_series} | {"manifest.json"}
+    keep = {file_name(s.symbol) for s in all_series} | {"manifest.json"}
     with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
         tmp_dir = Path(tmp)
         for s in all_series:
-            (tmp_dir / f"{s.symbol}.json").write_text(json.dumps(payload(s), separators=(",", ":")), encoding="utf-8")
+            (tmp_dir / file_name(s.symbol)).write_text(json.dumps(payload(s), separators=(",", ":")), encoding="utf-8")
         (tmp_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         for f in out_dir.glob("*.json"):
             if f.name not in keep:

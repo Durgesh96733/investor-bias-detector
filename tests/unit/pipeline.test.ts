@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadBundledPrices, loadManifest, runPipeline, validateInput, type FetchText } from '../../src/core/pipeline';
 import { syntheticUniverse, generateInvestor, tradesToCsv } from '../../src/core/sampleGen';
 import { PriceBook } from '../../src/core/prices';
+import { priceFileName } from '../../src/core/symbols';
 import { TODAY } from './helpers';
 
 const u = syntheticUniverse(6, 600, 4);
@@ -18,7 +19,12 @@ const manifest = {
 function fakeFetch(overrides: Record<string, string | null> = {}): { fetch: FetchText; calls: string[] } {
   const files: Record<string, string> = { 'data/prices/manifest.json': JSON.stringify(manifest) };
   for (const s of u.series)
-    files[`data/prices/${s.symbol}.json`] = JSON.stringify({ symbol: s.symbol, dates: s.dates, close: s.close, volume: s.volume });
+    files[`data/prices/${priceFileName(s.symbol)}`] = JSON.stringify({
+      symbol: s.symbol,
+      dates: s.dates,
+      close: s.close,
+      volume: s.volume,
+    });
   const calls: string[] = [];
   return {
     calls,

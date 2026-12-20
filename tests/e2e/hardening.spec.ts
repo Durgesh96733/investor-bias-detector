@@ -125,3 +125,23 @@ test('keyboard-only through the review options', async ({ page }) => {
   await expect(page.getByTestId('results-title')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/FIFO cost/)).toBeVisible();
 });
+
+test('every bundled price file is served as valid JSON through the real server', async ({ request }) => {
+  const manifest = (await (await request.get('data/prices/manifest.json')).json()) as { symbols: string[]; index: string };
+  expect(manifest.symbols.length).toBeGreaterThan(0);
+  for (const sym of [...manifest.symbols, manifest.index]) {
+    const res = await request.get(`data/prices/${sym.split('&').join('_')}.json`);
+    expect(res.ok(), sym).toBe(true);
+    const body = (await res.json()) as { symbol: string };
+    expect(body.symbol, sym).toBe(sym);
+  }
+});
+
+test('the sample loads every price file it needs (no skipped files)', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('try-sample').click();
+  await expect(page.getByTestId('results-title')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/No price data for/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Validation report' }).click();
+  await expect(page.getByText(/is invalid and was skipped|could not be loaded/)).toHaveCount(0);
+});

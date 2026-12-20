@@ -10,6 +10,14 @@ export function normalizeSymbol(raw: string): string {
   return s.trim();
 }
 
+/**
+ * File name for a symbol's price JSON. '&' (as in M&M) is not URL-safe on static
+ * hosts, so it maps to '_' (never used in NSE symbols, so the mapping is one-to-one).
+ */
+export function priceFileName(symbol: string): string {
+  return `${symbol.split('&').join('_')}.json`;
+}
+
 /** NSE symbols: A–Z, 0–9, '&' and '-' (e.g. M&M, BAJAJ-AUTO). Checked without regex. */
 export function isValidSymbol(s: string): boolean {
   if (s.length === 0 || s.length > MAX_SYMBOL_LENGTH) return false;

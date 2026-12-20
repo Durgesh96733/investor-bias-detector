@@ -33,6 +33,10 @@ class FetchPricesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fp.read_symbols(p)
 
+    def test_file_names_are_url_safe(self):
+        self.assertEqual(fp.file_name("M&M"), "M_M.json")
+        self.assertEqual(fp.file_name("BAJAJ-AUTO"), "BAJAJ-AUTO.json")
+
     def test_tickers(self):
         self.assertEqual(fp.yahoo_ticker("TCS"), "TCS.NS")
         self.assertEqual(fp.yahoo_ticker("NIFTY50"), "^NSEI")
@@ -75,9 +79,11 @@ class FetchPricesTest(unittest.TestCase):
             (out / "SYMA.json").write_text("{}", encoding="utf-8")  # old synthetic file
             idx = fp.Series("NIFTY50", CAL[:3], [1.0, 2.0, 3.0], [0, 0, 0])
             tcs = fp.Series("TCS", CAL[:3], [10.0, 11.0, 12.0], [5, 6, 7])
-            m = fp.write_outputs(out, idx, [tcs])
-            self.assertEqual(sorted(p.name for p in out.iterdir()), ["NIFTY50.json", "TCS.json", "manifest.json"])
-            self.assertEqual(m["symbols"], ["TCS"])
+            mm = fp.Series("M&M", CAL[:3], [10.0, 11.0, 12.0], [5, 6, 7])
+            m = fp.write_outputs(out, idx, [tcs, mm])
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ["M_M.json", "NIFTY50.json", "TCS.json", "manifest.json"])
+            self.assertEqual(m["symbols"], ["M&M", "TCS"])
+            self.assertEqual(json.loads((out / "M_M.json").read_text(encoding="utf-8"))["symbol"], "M&M")
             self.assertEqual(m["source"], "yfinance")
             data = json.loads((out / "TCS.json").read_text(encoding="utf-8"))
             self.assertEqual(set(data), {"symbol", "dates", "close", "volume"})

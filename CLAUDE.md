@@ -8,12 +8,12 @@
 
 ## Status
 
-- Phases 1–4 DONE (core, UI, security, CI/CD + docs). Remaining: first live deploy + first real price fetch (user clicks). ~95%.
+- ALL PHASES DONE and live with real NSE data (first prices run 2026-12-20: 50/50 symbols, 2015-01-02 → 2026-12-18). Maintenance only.
 - Last updated: 2026-12-19
 
 ## Decisions
 
-- Dates: strict YYYY-MM-DD only; other formats rejected with row/column error (no guessing).
+- Dates: strict YYYY-MM-DD only; other/mixed formats rejected with row/column error (no guessing).
 - Same-day order: BUYs before SELLs, then file order (intraday order unknown).
 - Rejected rows (bad values, oversell, sell-before-buy) are dropped and analysis continues; duplicates reported, UI asks keep/drop.
 - Fees: buy fees added to cost; sell fees reduce proceeds (realized P&L and DE use net values).
@@ -42,11 +42,12 @@
 - Worker requests validated with zod inside the worker; replies validated (envelope + key fields) in AnalysisClient.
 - Price fetch: yfinance 1.9.0 + pandas 3.1.2 pinned, Python 3.12, start 2015-01-01, auto_adjust=True; symbols in scripts/nifty50_symbols.txt (Wikipedia 8 Dec 2025 list, BSE replaced WIPRO 30 Sep 2026).
 - Fetch validation: index must be clean; symbol fails if non-positive close, negative volume, >10 missing index trading days between bars, or data stops >10 days early. Bad symbols dropped; run fails (writes nothing) if >5 fail.
+- Price file names: '&' → '_' (M&M → M_M.json) via priceFileName()/file_name(); `M%26M.json` hit vite preview's SPA fallback (HTML). e2e loads every manifest file.
 - write_outputs replaces the price dir atomically and deletes stale files (removes synthetic SYM*).
 - prices.yml (weekly Sat 01:37 UTC + manual) fetches → gen:samples → npm test → commits; deploy.yml also runs on workflow_run of "Update prices" (GITHUB_TOKEN pushes don't trigger push workflows) and checks out main.
 - gitleaks via gitleaks-action v3 (free for personal accounts; org would need GITLEAKS_LICENSE).
 - All Actions pinned to commit SHAs (checkout v7.0.1, setup-node v7.2.0, setup-python v7.1.0, configure-pages v6, upload-pages-artifact v5.0.1, deploy-pages v5.0.1, upload-artifact v7.0.2, codeql v4.39.7, gitleaks v3.0.0); actionlint clean.
-- Lighthouse (local preview): desktop & mobile Perf 100 / A11y 100 / Best Practices 96 (only "Issues panel: CSP" — Lighthouse's own injected script blocked by our CSP).
+- Lighthouse on real-data build: desktop & mobile 100 / 100 / 96 (BP: CSP 'Issues panel' entry from Lighthouse's injected script).
 - Test-expectation fixes (not code): Wilson(3,12)=0.1046; e2e XSS test matches the 24-char truncated preview.
 
 ## File map
@@ -104,16 +105,15 @@
 ## Known issues
 
 - Prices are synthetic demo data until the Phase 4 fetch script runs; real trades will show 'no price data' warnings until then.
-- Yahoo is blocked in the Claude sandbox → real data only arrives via the GitHub Action (gen_samples `--synthetic` = offline bootstrap only). Until then the live demo shows synthetic prices (badge shown).
-- NIFTY 50 list is manual: update scripts/nifty50_symbols.txt after each March/September review.
+- Yahoo + github.io are blocked in the Claude sandbox: real data comes only from the GitHub Action; the live site can't be checked from here.
 - Main bundle ~93 KB gzip (core is shared with worker).
-- Mixed date formats rejected (by design); same-day buys assumed before sells.
 
 ## Next step
 
-- User actions on GitHub: (1) push; (2) Settings → Pages → Source: GitHub Actions; (3) Actions → "Update prices" → Run workflow; (4) confirm CI, CodeQL and Deploy are green and the live URL shows real NSE data (no "Synthetic demo prices" badge). Then: re-run Lighthouse on the live URL and fix anything below 90; update README screenshot from real data.
+- None pending. Maintenance: merge green Dependabot PRs; after each March/September NIFTY review update scripts/nifty50_symbols.txt and run "Update prices"; if a prices run fails, read its log (Yahoo block/429 → run fetch_prices.py locally and push).
 
 ## Phase log
 
 - 2026-12-19 — Phases 1–3: core logic, UI, security hardening (189 unit + 36 e2e, 99.6% lines on src/core) — tests passing Y
 - 2026-12-19 — Phase 4: fetch_prices.py (+9 py tests), CI/deploy/prices/CodeQL workflows (SHA-pinned), Dependabot, README, LICENSE, Lighthouse 100/100/96 — tests passing Y
+- 2026-12-20 — Go-live: Pages + real prices; fixed M&M price file name (&→_), +2 e2e, +1 py test, real-data screenshot; Dependabot majors ignored — tests passing Y
