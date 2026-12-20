@@ -35,6 +35,7 @@
 - Navigation = hash routes (#/, #/review, #/results); data in memory only → refresh/deep link falls back to upload.
 - Charts are hand-rolled SVG; sr-only tables wrapped in a div (tables ignore sr-only width). Only the theme is kept in localStorage.
 - Demo data: synthetic prices for SYMA… + NIFTY50 (manifest source "synthetic", badge shown); Phase 4 fetch script replaces with real NSE data, then re-run gen:samples.
+- Dependabot ignores semver-major for react/react-dom/@types/react*, @types/node, vitest, @vitest/*, typescript, eslint, @eslint/js (spec: React 18, Node 20); React packages grouped.
 - Playwright: PW_CHROMIUM_PATH env lets offline sandboxes use a preinstalled Chromium; CI uses `npx playwright install`.
 - No regex anywhere in src (last one removed from anchoring); source-guard test bans XSS sinks, console, TODO/stub markers.
 - File name/size checked with zod (core/fileCheck.ts) before reading; prices CSV cap 200k rows (trades 50k), both 5 MB.
@@ -46,7 +47,6 @@
 - gitleaks via gitleaks-action v3 (free for personal accounts; org would need GITLEAKS_LICENSE).
 - All Actions pinned to commit SHAs (checkout v7.0.1, setup-node v7.2.0, setup-python v7.1.0, configure-pages v6, upload-pages-artifact v5.0.1, deploy-pages v5.0.1, upload-artifact v7.0.2, codeql v4.39.7, gitleaks v3.0.0); actionlint clean.
 - Lighthouse (local preview): desktop & mobile Perf 100 / A11y 100 / Best Practices 96 (only "Issues panel: CSP" — Lighthouse's own injected script blocked by our CSP).
-- `--synthetic` in gen_samples is kept only as an offline bootstrap; real data replaces it on the first prices run.
 - Test-expectation fixes (not code): Wilson(3,12)=0.1046; e2e XSS test matches the 24-char truncated preview.
 
 ## File map
@@ -104,7 +104,7 @@
 ## Known issues
 
 - Prices are synthetic demo data until the Phase 4 fetch script runs; real trades will show 'no price data' warnings until then.
-- Yahoo is blocked in the Claude sandbox → real data only arrives via the GitHub Action. Until then the live demo shows synthetic prices (badge shown).
+- Yahoo is blocked in the Claude sandbox → real data only arrives via the GitHub Action (gen_samples `--synthetic` = offline bootstrap only). Until then the live demo shows synthetic prices (badge shown).
 - NIFTY 50 list is manual: update scripts/nifty50_symbols.txt after each March/September review.
 - Main bundle ~93 KB gzip (core is shared with worker).
 - Mixed date formats rejected (by design); same-day buys assumed before sells.
