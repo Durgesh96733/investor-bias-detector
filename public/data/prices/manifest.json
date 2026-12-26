@@ -22,7 +22,6 @@
     "GRASIM",
     "HCLTECH",
     "HDFCBANK",
-    "HDFCLIFE",
     "HINDALCO",
     "HINDUNILVR",
     "ICICIBANK",
@@ -55,6 +54,6 @@
     "ULTRACEMCO"
   ],
   "start": "2015-01-02",
-  "end": "2026-12-18",
-  "lastUpdated": "2026-12-20T06:27:44Z"
+  "end": "2026-12-24",
+  "lastUpdated": "2026-12-26T07:44:47Z"
 }
