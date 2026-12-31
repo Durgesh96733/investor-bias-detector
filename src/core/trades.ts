@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BROKER_LABELS, CANONICAL_HEADER, convertBrokerTable, mergeFills, type BrokerId } from './brokers';
 import { MAX_DATA_ROWS, parseCsv, parseDecimal, type CsvLimits, type Delimiter } from './csv';
 import { isIsoDate } from './dates';
 import { isValidSymbol, normalizeSymbol } from './symbols';
@@ -58,6 +59,10 @@ export interface ParsedTrades {
   totalRows: number;
   trades: Trade[];
   issues: Issue[];
+  /** Set when the file is a recognised broker export. */
+  broker: BrokerId | null;
+  /** Broker rows that are not equity trades (already explained in `issues`). */
+  skippedRows: number;
   /** Groups (2+) of spreadsheet rows that are exact duplicates of each other. */
   duplicateGroups: number[][];
 }
@@ -74,6 +79,8 @@ function fatal(message: string, row: number | null = null): ParsedTrades {
     totalRows: 0,
     trades: [],
     issues: [{ severity: 'error', code: 'file', row, column: null, message }],
+    broker: null,
+    skippedRows: 0,
     duplicateGroups: [],
   };
 }
@@ -86,7 +93,10 @@ export interface TradeParseOptions extends CsvLimits {
 export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTrades {
   const parsed = parseCsv(text, { maxRows: MAX_DATA_ROWS, ...opts });
   if (!parsed.ok) return fatal(parsed.message, parsed.row);
-  const { header, records, delimiter } = parsed.table;
+  const { delimiter } = parsed.table;
+  const broker = convertBrokerTable(parsed.table);
+  const header: readonly string[] = broker ? CANONICAL_HEADER : parsed.table.header;
+  const records = broker ? broker.records : parsed.table.records;
 
   const seen = new Set<string>();
   for (const h of header) {
@@ -97,13 +107,22 @@ export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTra
   const missing = REQUIRED_TRADE_COLUMNS.filter((c) => !seen.has(c));
   if (missing.length > 0) {
     return fatal(
-      `Missing required column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. Expected header: date,symbol,side,quantity,price,fees`,
+      `Missing required column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. Expected header: date,symbol,side,quantity,price,fees — or upload a Zerodha tradebook or Groww order history as downloaded.`,
       1,
     );
   }
-  if (records.length === 0) return fatal('The file has a header but no data rows.', 1);
+  if (records.length === 0 && !broker?.skippedRows) return fatal('The file has a header but no data rows.', 1);
 
-  const issues: Issue[] = [];
+  const issues: Issue[] = [...(broker?.issues ?? [])];
+  if (broker) {
+    issues.push({
+      severity: 'warning',
+      code: 'broker-no-fees',
+      row: null,
+      column: 'fees',
+      message: `A ${BROKER_LABELS[broker.broker]} does not list charges, so fees count as 0 and returns look slightly better than they were.`,
+    });
+  }
   const known = new Set<string>([...REQUIRED_TRADE_COLUMNS, ...OPTIONAL_TRADE_COLUMNS]);
   const extra = header.filter((h) => !known.has(h));
   if (extra.length > 0) {
@@ -118,7 +137,7 @@ export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTra
 
   const col = new Map(header.map((h, i) => [h, i] as const));
   const schemas = makeSchemas(delimiter === ';');
-  const trades: Trade[] = [];
+  const valid: Trade[] = [];
 
   for (const rec of records) {
     if (rec.cells.length > header.length) {
@@ -146,7 +165,7 @@ export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTra
         code: 'invalid-value',
         row: rec.row,
         column: name,
-        message: `Row ${rec.row}, column "${name}": ${msg} (got ${preview(raw)}).`,
+        message: `Row ${rec.row}, column "${broker?.columnNames[name] ?? name}": ${msg} (got ${preview(raw)}).`,
       });
       return undefined;
     };
@@ -197,10 +216,12 @@ export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTra
       issues.push(...rowErrors.map((e) => ({ ...e, message: `${e.message} Row rejected.` })));
       continue;
     }
-    trades.push({ row: rec.row, date, symbol, side, quantity, price, fees, id: id === '' ? null : id });
+    valid.push({ row: rec.row, date, symbol, side, quantity, price, fees, id: id === '' ? null : id });
   }
 
-  const duplicateGroups = findDuplicates(trades);
+  // A Zerodha row is one fill of an order. Broker order ids tell separate orders apart, so only rows without one can be copies.
+  const trades = broker?.broker === 'zerodha' ? mergeFills(valid) : valid;
+  const duplicateGroups = findDuplicates(broker ? trades.filter((t) => t.id === null) : trades);
   for (const g of duplicateGroups) {
     issues.push({
       severity: 'warning',
@@ -210,7 +231,7 @@ export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTra
       message: `Rows ${g.join(', ')} are identical. Keep them if they were separate orders, or drop the copies.`,
     });
   }
-  const idGroups = findDuplicateIds(trades);
+  const idGroups = broker ? [] : findDuplicateIds(trades);
   for (const [id, rows] of idGroups) {
     issues.push({
       severity: 'warning',
@@ -221,7 +242,17 @@ export function parseTradesCsv(text: string, opts: TradeParseOptions): ParsedTra
     });
   }
 
-  return { ok: trades.length > 0, delimiter, totalRows: records.length, trades, issues, duplicateGroups };
+  const skippedRows = broker?.skippedRows ?? 0;
+  return {
+    ok: trades.length > 0,
+    delimiter,
+    totalRows: records.length + skippedRows,
+    trades,
+    issues,
+    broker: broker?.broker ?? null,
+    skippedRows,
+    duplicateGroups,
+  };
 }
 
 function round2(x: number): number {

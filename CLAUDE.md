@@ -50,12 +50,18 @@
 - Lighthouse on real-data build: desktop & mobile 100 / 100 / 96 (BP: CSP 'Issues panel' entry from Lighthouse's injected script).
 - Test-expectation fixes (not code): Wilson(3,12)=0.1046; e2e XSS test matches the 24-char truncated preview.
 
+- Broker files are recognised by column names in core/brokers.ts and mapped to the canonical columns before the normal row validation. Zerodha fills merge per order id (VWAP); Groww price = Value / Quantity; non-EQ, non-executed and repeated rows are skipped, not rejected.
+- Zerodha dates: ISO only. Groww: ISO or day-first, all numeric dates rejected if any month > 12 (spreadsheet rewrote them).
+- Groww layout comes from public documentation of the export, not from a real file with trades: confirm with one when available.
+- .xlsx is converted to CSV text in core/xlsx.ts (no dependency), keeping spreadsheet row numbers. Prices upload stays CSV only.
+
 ## File map
 
 - src/core/types.ts — Trade, PriceSeries, Issue, RunControl, Cancelled/BudgetExceeded errors
 - src/core/csv.ts — CSV parser (no regex), limits, parseDecimal, binary sniff, UTF-8 decode, toCsv + formula escape
 - src/core/dates.ts — ISO date validation & date-fns arithmetic on local strings
 - src/core/symbols.ts — normalize/validate NSE symbols, INDEX_SYMBOL
+- src/core/brokers.ts — Zerodha/Groww detection, column mapping, fill merging; src/core/xlsx.ts — minimal .xlsx reader
 - src/core/trades.ts — zod row validation, duplicates, prepareTrades (no short selling)
 - src/core/prices.ts — price JSON/manifest schemas, PriceBook (asOf look-ups), prices CSV, split detection
 - src/core/safeJson.ts — JSON.parse → forbidden keys → zod

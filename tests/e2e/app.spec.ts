@@ -97,9 +97,25 @@ test('rejects a binary file renamed to .csv and an oversized file', async ({ pag
   await expect(page.getByRole('alert')).toContainText('larger than the 5 MB limit');
   await page
     .getByTestId('trades-input')
-    .setInputFiles({ name: 'notes.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('a') });
-  await expect(page.getByRole('alert')).toContainText('not a .csv file');
+    .setInputFiles({ name: 'notes.pdf', mimeType: 'application/octet-stream', buffer: Buffer.from('a') });
+  await expect(page.getByRole('alert')).toContainText('not a .csv or .xlsx file');
 });
+
+for (const [broker, file, label] of [
+  ['Zerodha', 'zerodha-tradebook.xlsx', 'Zerodha tradebook'],
+  ['Groww', 'groww-order-history.xlsx', 'Groww order history'],
+] as const) {
+  test(`${broker} Excel file works as downloaded`, async ({ page }) => {
+    await page.goto('./');
+    await page.getByTestId('trades-input').setInputFiles(`tests/fixtures/${file}`);
+    await expect(page.getByRole('heading', { name: 'Validation report' })).toBeVisible();
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+    await expect(page.getByTestId('stat-rejected')).toHaveText('0');
+    await expect(page.getByTestId('stat-skipped')).toHaveText('1');
+    await page.getByTestId('run').click();
+    await expect(page.getByTestId('results-title')).toBeVisible({ timeout: 30_000 });
+  });
+}
 
 test('header-only and empty files do not crash', async ({ page }) => {
   await page.goto('./');
@@ -156,7 +172,7 @@ test('dark mode toggle and screen-reader labels', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: /Switch to dark mode/ }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await expect(page.getByLabel('Choose trades CSV')).toBeAttached();
+  await expect(page.getByLabel('Choose trades file')).toBeAttached();
   await loadSample(page);
   await expect(page.getByRole('meter').first()).toHaveAttribute('aria-valuemax', '100');
 });

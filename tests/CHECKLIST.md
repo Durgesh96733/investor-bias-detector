@@ -16,6 +16,8 @@ Unit tests live in `tests/unit`, end-to-end tests in `tests/e2e` (run on desktop
 | Extra / missing columns         | `trades.test.ts` › warns about extra columns / names missing columns; e2e `hardening.spec.ts` › extra and missing columns via the UI                                                           |
 | Duplicate IDs / rows            | `trades.test.ts` › reports exact duplicate rows and duplicate ids; can keep or drop duplicates                                                                                                 |
 | Over size limit                 | `csv.test.ts` › enforces size, row and field-length limits; `hardening.test.ts` › file metadata, accepts exactly 50,000 rows; e2e `app.spec.ts` › rejects a binary file… and an oversized file |
+| Broker exports (Zerodha, Groww) | `brokers.test.ts`; e2e `app.spec.ts` › Zerodha / Groww Excel file works as downloaded                                                                                                          |
+| Hostile or damaged .xlsx        | `brokers.test.ts` › stops zip bombs, row floods and damaged or protected files                                                                                                                 |
 | Wrong file type renamed to .csv | `csv.test.ts` › flags zip/xlsx, pdf…; e2e `app.spec.ts` › rejects a binary file renamed to .csv                                                                                                |
 
 ## Values

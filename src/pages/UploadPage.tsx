@@ -56,8 +56,9 @@ export function UploadPage({ busy, error, onTrades, onPrices, pricesName, onClea
           Analyze your own trades
         </h2>
         <Uploader
-          label="Choose trades CSV"
-          hint="CSV, max 5 MB and 50,000 rows. Columns: date, symbol, side, quantity, price, fees (optional)."
+          label="Choose trades file"
+          hint="Zerodha tradebook, Groww order history, or your own CSV. CSV or Excel (.xlsx), max 5 MB and 50,000 rows."
+          kind="csv-or-xlsx"
           disabled={busy}
           testId="trades-input"
           onFile={onTrades}
@@ -95,7 +96,22 @@ export function UploadPage({ busy, error, onTrades, onPrices, pricesName, onClea
           )}
         </div>
         <details className="mt-4 text-sm">
-          <summary className="min-h-11 cursor-pointer py-2 font-medium">Expected format</summary>
+          <summary className="min-h-11 cursor-pointer py-2 font-medium">Where to find your broker file</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700 dark:text-slate-300">
+            <li>
+              <span className="font-semibold">Zerodha:</span> Console → Reports → Tradebook, segment Equity, then download as CSV or XLSX.
+              One download covers up to 365 days.
+            </li>
+            <li>
+              <span className="font-semibold">Groww:</span> Profile → Reports → Stocks order history. If the file asks for a password, save
+              a copy without one first.
+            </li>
+            <li>Upload the file as downloaded. Cancelled orders and F&amp;O trades are skipped.</li>
+            <li>These files do not list charges, so fees count as 0.</li>
+          </ul>
+        </details>
+        <details className="mt-2 text-sm">
+          <summary className="min-h-11 cursor-pointer py-2 font-medium">Using your own CSV</summary>
           <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-100 p-3 font-mono text-xs dark:bg-slate-950">
             {'date,symbol,side,quantity,price,fees\n2024-01-15,RELIANCE,BUY,10,2710.50,20\n2024-03-02,RELIANCE.NS,SELL,10,2895,22.4'}
           </pre>

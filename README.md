@@ -12,7 +12,7 @@ Everything runs **in your browser**. There is no backend: your file is never upl
 
 ## Features
 
-- **Upload or drag-and-drop** a trades CSV (max 5 MB / 50,000 rows), or load one of three synthetic sample investors in one click.
+- **Upload or drag-and-drop** a Zerodha tradebook, a Groww order history (CSV or .xlsx, as downloaded) or your own trades CSV (max 5 MB / 50,000 rows), or load one of three synthetic sample investors in one click.
 - **Validation report:** every problem names its exact row and column; duplicates can be kept or dropped; SELLs that exceed your holding are rejected (no short selling).
 - **Scorecard:** a 0–100 score, a confidence label (low / medium / high, from sample size) and a 2–3 sentence explanation for each bias.
 - **Detail tab per bias:** an SVG chart, the method (formulas and score mapping) and the trades behind the result.
@@ -174,7 +174,7 @@ tests          unit/, e2e/, python/
 | @types/*                                                                  | Type definitions                                                             |
 | yfinance, pandas (Python, scripts only)                                   | Downloading and shaping price data                                           |
 
-There is no charting, CSV or state-management library: the CSV parser and charts are small and hand-written, so they could be made ReDoS-safe and CSP-safe.
+There is no charting, CSV, Excel or state-management library: the CSV and .xlsx readers and the charts are small and hand-written, so they could be made ReDoS-safe and CSP-safe.
 
 ## Security
 
@@ -185,7 +185,8 @@ See [SECURITY.md](SECURITY.md): strict CSP via meta tag, no HTML rendering of us
 - **Covers NIFTY 50 stocks only** (the current list). For other symbols, upload a prices CSV; otherwise they are valued at their last trade price and skipped for paper gains and the attention test.
 - **Survivorship and index changes:** the list is today's constituents, so stocks that left the index are not bundled.
 - **Prices are adjusted.** If your broker export has unadjusted prices around a split or bonus, results for that stock can be distorted. The app warns and lists the affected symbols when trade prices differ from adjusted closes by more than 40%, or when the price data shows an overnight jump.
-- **Intraday order is unknown**, so same-day BUYs are processed before SELLs. Dates must be `YYYY-MM-DD`; other formats are rejected rather than guessed.
+- **Broker files** (Zerodha tradebook, Groww stocks order history) do not list charges, so fees count as 0. They also leave out shares bought before the period they cover and shares from IPOs, bonuses, splits or transfers; sales of those are rejected and reported. A Zerodha download covers at most 365 days. Zerodha fills are combined per order. Password-protected Excel files must be saved without the password first.
+- **Intraday order is unknown**, so same-day BUYs are processed before SELLs. In your own CSV, dates must be `YYYY-MM-DD`; other formats are rejected rather than guessed.
 - **Treat scores as descriptive.** They are not a diagnosis; small samples get low confidence and conservative scores.
 - Yahoo Finance data can have errors or gaps. The fetcher validates and drops bad series, but cannot catch everything.
 - GitHub Pages cannot send security headers, so `frame-ancestors` is not enforced (see SECURITY.md).
