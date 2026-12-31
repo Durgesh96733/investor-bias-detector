@@ -19,6 +19,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PRICES_DIR = join(ROOT, 'public/data/prices');
 const SAMPLES_DIR = join(ROOT, 'public/samples');
 const SEEDS: Record<(typeof PROFILES)[number], number> = { disciplined: 101, disposition: 202, overtrader: 303 };
+const NIFTY50_FILE = join(ROOT, 'scripts/nifty50_symbols.txt');
 const UNIVERSE_SEED = 2024;
 
 function writeSynthetic(): void {
@@ -60,8 +61,15 @@ function main(): void {
     if (existsSync(p)) series.push(priceFileToSeries(readJson(p, priceFileSchema)));
   }
   const book = new PriceBook(series);
+  // Samples stay on NIFTY 50 stocks: the one-click demo then downloads 50 price files, not 200.
+  const nifty50 = new Set(
+    readFileSync(NIFTY50_FILE, 'utf8')
+      .split('\n')
+      .map((l) => l.trim()),
+  );
+  const large = manifest.symbols.filter((s) => nifty50.has(s));
   // Use the symbols with the longest history so every profile has data throughout.
-  const ranked = manifest.symbols
+  const ranked = (large.length > 0 ? large : manifest.symbols)
     .filter((s) => book.has(s))
     .sort((a, b) => (book.get(b)?.dates.length ?? 0) - (book.get(a)?.dates.length ?? 0));
   mkdirSync(SAMPLES_DIR, { recursive: true });

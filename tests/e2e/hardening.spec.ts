@@ -94,7 +94,7 @@ test('double-click on Run and Run while running start a single analysis', async 
 
 test('optional prices CSV covers symbols outside the bundled data', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: /Add prices for symbols outside NIFTY 50/ }).click();
+  await page.getByRole('button', { name: /Add prices for symbols without built-in prices/ }).click();
   const prices = [
     'date,symbol,close,volume',
     ...['2022-03-01', '2022-03-02', '2022-03-03'].map((d, i) => `${d},NEWCO.NS,${100 + i},1000`),

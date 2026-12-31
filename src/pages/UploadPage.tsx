@@ -70,7 +70,7 @@ export function UploadPage({ busy, error, onTrades, onPrices, pricesName, onClea
               className="min-h-11 text-sm font-medium text-teal-800 underline dark:text-teal-300"
               onClick={() => setShowPrices(true)}
             >
-              + Add prices for symbols outside NIFTY 50 (optional)
+              + Add prices for symbols without built-in prices (optional)
             </button>
           ) : (
             <div>

@@ -13,7 +13,7 @@ import type { CostMethod, Issue, PriceSeries, RunControl, Trade } from './types'
 
 export type FetchText = (path: string) => Promise<string | null>;
 
-export const MAX_PRICE_FILES = 120;
+export const MAX_PRICE_FILES = 250;
 
 export interface LoadedPrices {
   book: PriceBook;

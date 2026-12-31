@@ -20,11 +20,38 @@ CAL = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2024-01-01", periods=60)]
 
 
 class FetchPricesTest(unittest.TestCase):
-    def test_symbol_list_is_valid_and_has_50_names(self):
+    def test_symbol_lists_are_valid_and_nifty50_is_part_of_nifty200(self):
         syms = fp.read_symbols()
-        self.assertEqual(len(syms), 50)
+        self.assertEqual(len(syms), 200)
+        fifty = fp.read_symbols(fp.NIFTY50_FILE)
+        self.assertEqual(len(fifty), 50)
+        self.assertEqual(set(fifty) - set(syms), set())
         self.assertIn("M&M", syms)
         self.assertIn("BAJAJ-AUTO", syms)
+
+    def test_failure_limits(self):
+        fifty = {f"N{i}" for i in range(50)}
+        self.assertIsNone(fp.too_many_failures({f"M{i}" for i in range(20)}, fifty))
+        self.assertIn("21 symbols", fp.too_many_failures({f"M{i}" for i in range(21)}, fifty))
+        self.assertIsNone(fp.too_many_failures({f"N{i}" for i in range(5)}, fifty))
+        self.assertIn("6 NIFTY 50", fp.too_many_failures({f"N{i}" for i in range(6)}, fifty))
+
+    def test_collect_batches_and_retries_missing_or_empty_symbols_once(self):
+        calls = []
+
+        def fetch(batch):
+            calls.append(list(batch))
+            first = len(calls) <= 3
+            out = {s: frame(["2024-01-01"], [1.0]) for s in batch if s != "S7" or not first}
+            if "S8" in out and first:
+                out["S8"] = frame(["2024-01-01"], [float("nan")])
+            out.pop("S9", None)
+            return out
+
+        got = fp.collect([f"S{i}" for i in range(120)], fetch)
+        self.assertEqual([len(c) for c in calls], [50, 50, 20, 3])
+        self.assertEqual(calls[3], ["S7", "S8", "S9"])
+        self.assertEqual(len(got), 119)
 
     def test_rejects_bad_symbol_lines(self):
         with tempfile.TemporaryDirectory() as t:

@@ -1,6 +1,7 @@
 # NIFTY 50 constituents (NSE symbols), one per line.
 # Source: Wikipedia constituents table as of 8 Dec 2025; no change in the Mar 2026 review;
 # BSE replaced WIPRO effective 30 Sep 2026 (NSE Indices press release, Aug 2026).
+# The sample investors trade only these, and every one must also be in nifty200_symbols.txt.
 # Update this list after each semi-annual review (March / September).
 ADANIENT
 ADANIPORTS
