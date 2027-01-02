@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BrokerId } from '../core/brokers';
 import { MAX_FILE_BYTES } from '../core/csv';
 import { isIsoDate } from '../core/dates';
 import type { AnalysisResult } from '../core/analyze';
@@ -10,6 +11,9 @@ export interface ValidationReport {
   totalRows: number;
   /** Rows that passed value checks and the no-short-selling check (duplicates kept). */
   acceptedRows: number;
+  /** Broker rows that are not equity trades (cancelled, F&O, repeated). */
+  skippedRows: number;
+  broker: BrokerId | null;
   issues: Issue[];
   duplicateGroups: number[][];
   symbols: string[];
@@ -64,7 +68,9 @@ export const workerRequestSchema = z.discriminatedUnion('type', [
 ]);
 
 const obj = z.custom<object>((v) => typeof v === 'object' && v !== null && !Array.isArray(v));
-const reportShape = z.object({ totalRows: z.number(), acceptedRows: z.number(), issues: z.array(obj), canRun: z.boolean() }).loose();
+const reportShape = z
+  .object({ totalRows: z.number(), acceptedRows: z.number(), skippedRows: z.number(), issues: z.array(obj), canRun: z.boolean() })
+  .loose();
 const resultShape = z
   .object({
     method: z.enum(['average', 'fifo']),

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BROKER_LABELS } from '../core/brokers';
 import type { Issue } from '../core/types';
 import type { ValidationReport as Report } from '../workers/protocol';
 import { Badge, Card } from './ui';
@@ -41,7 +42,7 @@ function IssueList({ title, issues, tone }: { title: string; issues: readonly Is
 export function ValidationReport({ report, sourceName }: { report: Report; sourceName: string }) {
   const errors = report.issues.filter((i) => i.severity === 'error');
   const warnings = report.issues.filter((i) => i.severity === 'warning');
-  const rejected = report.totalRows - report.acceptedRows;
+  const rejected = report.totalRows - report.acceptedRows - report.skippedRows;
   return (
     <Card aria-labelledby="vr-title">
       <h2 id="vr-title" className="text-lg font-bold">
@@ -53,6 +54,7 @@ export function ValidationReport({ report, sourceName }: { report: Report; sourc
           ['Rows in file', report.totalRows.toLocaleString('en-IN')],
           ['Accepted', report.acceptedRows.toLocaleString('en-IN')],
           ['Rejected', Math.max(0, rejected).toLocaleString('en-IN')],
+          ...(report.skippedRows > 0 ? [['Skipped', report.skippedRows.toLocaleString('en-IN')]] : []),
           ['Symbols', report.symbols.length.toLocaleString('en-IN')],
         ].map(([k, v]) => (
           <div key={k} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-950">
@@ -64,6 +66,7 @@ export function ValidationReport({ report, sourceName }: { report: Report; sourc
         ))}
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
+        {report.broker && <Badge tone="info">{BROKER_LABELS[report.broker]}</Badge>}
         {report.dateRange && <Badge tone="info">{`Trades ${report.dateRange.start} → ${report.dateRange.end}`}</Badge>}
         {report.priceRange && <Badge tone="none">{`Bundled prices ${report.priceRange.start} → ${report.priceRange.end}`}</Badge>}
         {report.priceSource === 'synthetic' && <Badge tone="mid">Synthetic demo prices</Badge>}

@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
+import type { UploadKind } from '../core/fileCheck';
 import { readCsvFile } from '../lib/readFile';
 
 interface Props {
@@ -7,11 +8,12 @@ interface Props {
   disabled?: boolean;
   compact?: boolean;
   testId: string;
+  kind?: UploadKind;
   onFile: (text: string, name: string) => void;
 }
 
 /** Drag-and-drop + file picker. The real <input type=file> stays keyboard and screen-reader accessible. */
-export function Uploader({ label, hint, disabled, compact, testId, onFile }: Props) {
+export function Uploader({ label, hint, disabled, compact, testId, kind = 'csv', onFile }: Props) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
@@ -28,7 +30,7 @@ export function Uploader({ label, hint, disabled, compact, testId, onFile }: Pro
     }
     setBusy(true);
     try {
-      const r = await readCsvFile(file);
+      const r = await readCsvFile(file, kind);
       if (r.ok) onFile(r.text, r.name);
       else setError(r.message);
     } catch {
@@ -62,7 +64,7 @@ export function Uploader({ label, hint, disabled, compact, testId, onFile }: Pro
           ref={inputRef}
           id={id}
           type="file"
-          accept=".csv,.txt,text/csv"
+          accept={kind === 'csv' ? '.csv,.txt,text/csv' : '.csv,.txt,text/csv,.xlsx'}
           className="peer sr-only"
           disabled={disabled || busy}
           data-testid={testId}

@@ -1,4 +1,5 @@
 import { analyze, type AnalysisResult } from './analyze';
+import type { BrokerId } from './brokers';
 import { manifestSchema, parsePricesCsv, priceFileSchema, priceFileToSeries, PriceBook, type Manifest } from './prices';
 import { safeParseJson } from './safeJson';
 import { INDEX_SYMBOL, priceFileName } from './symbols';
@@ -12,7 +13,7 @@ import type { CostMethod, Issue, PriceSeries, RunControl, Trade } from './types'
 
 export type FetchText = (path: string) => Promise<string | null>;
 
-export const MAX_PRICE_FILES = 120;
+export const MAX_PRICE_FILES = 250;
 
 export interface LoadedPrices {
   book: PriceBook;
@@ -79,6 +80,8 @@ export interface Validated {
   report: {
     totalRows: number;
     acceptedRows: number;
+    skippedRows: number;
+    broker: BrokerId | null;
     issues: Issue[];
     duplicateGroups: number[][];
     symbols: string[];
@@ -96,6 +99,14 @@ export async function validateInput(input: PipelineInput, fetchText: FetchText, 
   const issues: Issue[] = [...parsed.issues];
   const prepared = prepareTrades(parsed.trades, { dropDuplicates });
   issues.push(...prepared.issues);
+  if (parsed.broker && prepared.issues.length > 0) {
+    issues.push(
+      warn(
+        'holdings-before-file',
+        'Some sales had no matching purchase in this file. Shares bought before the period it covers, or received through an IPO, bonus, split or transfer, are not listed in it. Those sales are left out.',
+      ),
+    );
+  }
 
   let uploaded: PriceSeries[] = [];
   let pricesFile: Validated['report']['pricesFile'] = null;
@@ -125,7 +136,9 @@ export async function validateInput(input: PipelineInput, fetchText: FetchText, 
     book,
     report: {
       totalRows: parsed.totalRows,
-      acceptedRows: prepared.trades.length,
+      acceptedRows: prepared.trades.reduce((n, t) => n + (t.fills ?? 1), 0),
+      skippedRows: parsed.skippedRows,
+      broker: parsed.broker,
       issues,
       duplicateGroups: parsed.duplicateGroups,
       symbols,

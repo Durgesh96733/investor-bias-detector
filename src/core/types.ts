@@ -15,6 +15,8 @@ export interface Trade {
   price: number;
   fees: number;
   id: string | null;
+  /** How many broker fills were combined into this trade (absent = 1). */
+  fills?: number;
 }
 
 export interface Issue {

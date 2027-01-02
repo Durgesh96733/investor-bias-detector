@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download split/dividend-adjusted daily close + volume for NIFTY 50 stocks and the
+"""Download split/dividend-adjusted daily close + volume for NIFTY 200 stocks and the
 NIFTY 50 index from Yahoo Finance (yfinance), validate them, and write compact JSON:
 
     public/data/prices/<SYMBOL>.json   {"symbol", "dates", "close", "volume"}
@@ -9,8 +9,8 @@ Validation (nothing is written unless it passes):
   * the index series must be clean (it is the trading calendar);
   * per symbol: no non-positive / non-finite closes, no negative volume,
     no gap larger than MAX_GAP_TRADING_DAYS index trading days between consecutive bars;
-  * symbols that fail are dropped and reported; the run fails if more than
-    MAX_FAILED_SYMBOLS fail or the index fails.
+  * symbols that fail are dropped and reported; the run fails if the index fails, if more
+    than MAX_FAILED_SYMBOLS fail, or if more than MAX_FAILED_NIFTY50 of the NIFTY 50 fail.
 
 Usage:  python scripts/fetch_prices.py [--start 2015-01-01] [--out public/data/prices]
 """
@@ -23,16 +23,20 @@ import os
 import re
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SYMBOLS_FILE = Path(__file__).resolve().parent / "nifty50_symbols.txt"
+SYMBOLS_FILE = Path(__file__).resolve().parent / "nifty200_symbols.txt"
+NIFTY50_FILE = Path(__file__).resolve().parent / "nifty50_symbols.txt"
 INDEX_SYMBOL = "NIFTY50"
 INDEX_TICKER = "^NSEI"
 MAX_GAP_TRADING_DAYS = 10
-MAX_FAILED_SYMBOLS = 5
+MAX_FAILED_SYMBOLS = 20
+MAX_FAILED_NIFTY50 = 5
+BATCH_SIZE = 50
 SYMBOL_OK = re.compile(r"^[A-Z0-9&-]{1,20}$")  # single character class, no nested quantifiers
 
 
@@ -157,10 +161,31 @@ def write_outputs(out_dir: Path, index: Series, stocks: list[Series], source: st
     return manifest
 
 
+def too_many_failures(failed: set[str], nifty50: set[str]) -> str | None:
+    """Reason to abort the run, or None. A few bad symbols are normal; many mean the download itself went wrong."""
+    if len(failed) > MAX_FAILED_SYMBOLS:
+        return f"{len(failed)} symbols failed validation (max {MAX_FAILED_SYMBOLS})"
+    big = len(failed & nifty50)
+    if big > MAX_FAILED_NIFTY50:
+        return f"{big} NIFTY 50 symbols failed validation (max {MAX_FAILED_NIFTY50})"
+    return None
+
+
+def collect(symbols: list[str], fetch: Callable[[list[str]], dict[str, object]]) -> dict[str, object]:
+    """Fetch in batches, then ask once more for whatever came back missing or empty."""
+    frames: dict[str, object] = {}
+    for _ in range(2):
+        todo = [s for s in symbols if s not in frames]
+        for i in range(0, len(todo), BATCH_SIZE):
+            got = fetch(todo[i : i + BATCH_SIZE])
+            frames.update({s: f for s, f in got.items() if not f["Close"].isna().all()})
+    return frames
+
+
 def download(symbols: list[str], start: str) -> dict[str, object]:  # pragma: no cover - network
     import yfinance as yf
 
-    tickers = [yahoo_ticker(s) for s in [INDEX_SYMBOL, *symbols]]
+    tickers = [yahoo_ticker(s) for s in symbols]
     data = yf.download(
         tickers,
         start=start,
@@ -172,7 +197,7 @@ def download(symbols: list[str], start: str) -> dict[str, object]:  # pragma: no
         threads=True,
     )
     frames: dict[str, object] = {}
-    for sym in [INDEX_SYMBOL, *symbols]:
+    for sym in symbols:
         t = yahoo_ticker(sym)
         if t in data.columns.get_level_values(0):
             frames[sym] = data[t]
@@ -186,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - network
     args = ap.parse_args(argv)
 
     symbols = read_symbols()
-    frames = download(symbols, args.start)
+    frames = collect([INDEX_SYMBOL, *symbols], lambda batch: download(batch, args.start))
     if INDEX_SYMBOL not in frames:
         print("ERROR: NIFTY 50 index data missing", file=sys.stderr)
         return 1
@@ -210,8 +235,9 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - network
             good.append(s)
     for sym, p in failed.items():
         print(f"WARNING: {sym} excluded: {'; '.join(p)}", file=sys.stderr)
-    if len(failed) > MAX_FAILED_SYMBOLS:
-        print(f"ERROR: {len(failed)} symbols failed validation (max {MAX_FAILED_SYMBOLS}); nothing written", file=sys.stderr)
+    reason = too_many_failures(set(failed), set(read_symbols(NIFTY50_FILE)))
+    if reason:
+        print(f"ERROR: {reason}; nothing written", file=sys.stderr)
         return 1
 
     manifest = write_outputs(Path(args.out), index, good)

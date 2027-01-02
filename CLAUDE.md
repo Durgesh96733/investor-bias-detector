@@ -40,8 +40,8 @@
 - No regex anywhere in src (last one removed from anchoring); source-guard test bans XSS sinks, console, TODO/stub markers.
 - File name/size checked with zod (core/fileCheck.ts) before reading; prices CSV cap 200k rows (trades 50k), both 5 MB.
 - Worker requests validated with zod inside the worker; replies validated (envelope + key fields) in AnalysisClient.
-- Price fetch: yfinance 1.9.0 + pandas 3.1.2 pinned, Python 3.12, start 2015-01-01, auto_adjust=True; symbols in scripts/nifty50_symbols.txt (Wikipedia 8 Dec 2025 list, BSE replaced WIPRO 30 Sep 2026).
-- Fetch validation: index must be clean; symbol fails if non-positive close, negative volume, >10 missing index trading days between bars, or data stops >10 days early. Bad symbols dropped; run fails (writes nothing) if >5 fail.
+- Price fetch: yfinance 1.9.0 + pandas 3.1.2 pinned, Python 3.12, start 2015-01-01, auto_adjust=True; symbols in scripts/nifty200_symbols.txt (NSE list with the 30 Sep 2026 changes applied); scripts/nifty50_symbols.txt is the sample investors' universe (Wikipedia 8 Dec 2025 list, BSE replaced WIPRO 30 Sep 2026).
+- Fetch validation: index must be clean; symbol fails if non-positive close, negative volume, >10 missing index trading days between bars, or data stops >10 days early. Bad symbols dropped; run fails (writes nothing) if >20 of 200 or >5 of the NIFTY 50 fail. Downloads run in batches of 50 with one retry.
 - Price file names: '&' → '_' (M&M → M_M.json) via priceFileName()/file_name(); `M%26M.json` hit vite preview's SPA fallback (HTML). e2e loads every manifest file.
 - write_outputs replaces the price dir atomically and deletes stale files (removes synthetic SYM*).
 - prices.yml (weekly Sat 01:37 UTC + manual) fetches → gen:samples → npm test → commits; deploy.yml also runs on workflow_run of "Update prices" (GITHUB_TOKEN pushes don't trigger push workflows) and checks out main.
@@ -50,12 +50,18 @@
 - Lighthouse on real-data build: desktop & mobile 100 / 100 / 96 (BP: CSP 'Issues panel' entry from Lighthouse's injected script).
 - Test-expectation fixes (not code): Wilson(3,12)=0.1046; e2e XSS test matches the 24-char truncated preview.
 
+- Broker files are recognised by column names in core/brokers.ts and mapped to the canonical columns before the normal row validation. Zerodha fills merge per order id (VWAP); Groww price = Value / Quantity; non-EQ, non-executed and repeated rows are skipped, not rejected.
+- Zerodha dates: ISO only. Groww: ISO or day-first, all numeric dates rejected if any month > 12 (spreadsheet rewrote them).
+- Groww layout comes from public documentation of the export, not from a real file with trades: confirm with one when available.
+- .xlsx is converted to CSV text in core/xlsx.ts (no dependency), keeping spreadsheet row numbers. Prices upload stays CSV only.
+
 ## File map
 
 - src/core/types.ts — Trade, PriceSeries, Issue, RunControl, Cancelled/BudgetExceeded errors
 - src/core/csv.ts — CSV parser (no regex), limits, parseDecimal, binary sniff, UTF-8 decode, toCsv + formula escape
 - src/core/dates.ts — ISO date validation & date-fns arithmetic on local strings
 - src/core/symbols.ts — normalize/validate NSE symbols, INDEX_SYMBOL
+- src/core/brokers.ts — Zerodha/Groww detection, column mapping, fill merging; src/core/xlsx.ts — minimal .xlsx reader
 - src/core/trades.ts — zod row validation, duplicates, prepareTrades (no short selling)
 - src/core/prices.ts — price JSON/manifest schemas, PriceBook (asOf look-ups), prices CSV, split detection
 - src/core/safeJson.ts — JSON.parse → forbidden keys → zod
@@ -74,7 +80,7 @@
 - SECURITY.md — threat model, CSP + frame-ancestors limitation; tests/CHECKLIST.md — every spec edge case → test
 - tests/unit/hardening.test.ts — file meta, values extras, ReDoS timing, worker schemas, source guard; tests/e2e/hardening.spec.ts
 - src/lib/ — hooks (hash route, theme), readFile, download, format, samples
-- scripts/fetch_prices.py, nifty50_symbols.txt, requirements.txt — real price download + validation; tests/python/test_fetch_prices.py (offline unittest)
+- scripts/fetch_prices.py, nifty200_symbols.txt, nifty50_symbols.txt, requirements.txt — real price download + validation; tests/python/test_fetch_prices.py (offline unittest)
 - .github/workflows/{ci,deploy,prices,codeql}.yml, .github/dependabot.yml
 - README.md (formulas, deps, limitations), LICENSE (MIT), docs/screenshot.png
 - scripts/gen_samples.ts — writes public/samples/*.csv (+ synthetic prices with --synthetic)
@@ -110,7 +116,7 @@
 
 ## Next step
 
-- None pending. Maintenance: merge green Dependabot PRs; after each March/September NIFTY review update scripts/nifty50_symbols.txt and run "Update prices"; if a prices run fails, read its log (Yahoo block/429 → run fetch_prices.py locally and push).
+- After the NIFTY 200 change is merged, run the "Update prices" action once: until then only the earlier NIFTY 50 files are bundled. Maintenance: merge green Dependabot PRs; after each March/September NIFTY review update scripts/nifty200_symbols.txt and nifty50_symbols.txt and run "Update prices"; if a prices run fails, read its log (Yahoo block/429 → run fetch_prices.py locally and push).
 
 ## Phase log
 
