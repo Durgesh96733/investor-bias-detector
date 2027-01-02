@@ -22,6 +22,7 @@
     "GRASIM",
     "HCLTECH",
     "HDFCBANK",
+    "HDFCLIFE",
     "HINDALCO",
     "HINDUNILVR",
     "ICICIBANK",
@@ -29,7 +30,6 @@
     "INFY",
     "ITC",
     "JIOFIN",
-    "JSWSTEEL",
     "KOTAKBANK",
     "LT",
     "M&M",
@@ -54,6 +54,6 @@
     "ULTRACEMCO"
   ],
   "start": "2015-01-02",
-  "end": "2026-12-24",
-  "lastUpdated": "2026-12-26T07:44:47Z"
+  "end": "2027-01-01",
+  "lastUpdated": "2027-01-02T08:20:37Z"
 }
